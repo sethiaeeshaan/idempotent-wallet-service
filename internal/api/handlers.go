@@ -39,9 +39,9 @@ func decodeBody[T any](w http.ResponseWriter, r *http.Request, allowEmpty bool) 
 func respondInTx[T any](h handler, w http.ResponseWriter, r *http.Request, status int, work func(*store.Tx) (T, error)) {
 	var result T
 	err := h.store.InTx(r.Context(), func(tx *store.Tx) error {
-		var err error
-		result, err = work(tx)
-		return err
+		var terr error
+		result, terr = work(tx)
+		return terr
 	})
 	if err != nil {
 		writeError(w, err)

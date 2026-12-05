@@ -34,7 +34,9 @@ func TestShutdownDrainsRequest(t *testing.T) {
 			result <- 0
 			return
 		}
-		resp.Body.Close()
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
 		result <- resp.StatusCode
 	}()
 	select {
@@ -50,7 +52,9 @@ func TestShutdownDrainsRequest(t *testing.T) {
 		if err != nil {
 			break
 		}
-		conn.Close()
+		if err := conn.Close(); err != nil {
+			t.Fatal(err)
+		}
 		if time.Now().After(deadline) {
 			t.Fatal("listener stayed open during shutdown")
 		}

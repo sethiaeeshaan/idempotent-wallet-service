@@ -7,32 +7,42 @@ import (
 	"testing"
 )
 
-func TestAccountDeposit(t *testing.T) {
+func newTestStore(t *testing.T) *Store {
+	t.Helper()
 	s, err := Open(filepath.Join(t.TempDir(), "wallet.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Errorf("close store: %v", err)
+		}
+	})
+	return s
+}
+
+func TestAccountDeposit(t *testing.T) {
+	s := newTestStore(t)
 	ctx := context.Background()
 	var updated Account
-	err = s.InTx(ctx, func(tx *Tx) error {
-		account, err := tx.CreateAccount(ctx)
-		if err != nil {
-			return err
+	err := s.InTx(ctx, func(tx *Tx) error {
+		account, terr := tx.CreateAccount(ctx)
+		if terr != nil {
+			return terr
 		}
 		if account.ID <= 0 || account.Balance != 0 || account.CreatedAt == "" {
 			t.Fatalf("unexpected new account: %+v", account)
 		}
-		updated, err = tx.Deposit(ctx, account.ID, 2500)
-		return err
+		updated, terr = tx.Deposit(ctx, account.ID, 2500)
+		return terr
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	err = s.InTx(ctx, func(tx *Tx) error {
-		got, err := tx.GetAccount(ctx, updated.ID)
-		if err != nil {
-			return err
+		got, terr := tx.GetAccount(ctx, updated.ID)
+		if terr != nil {
+			return terr
 		}
 		if got != updated || got.Balance != 2500 {
 			t.Fatalf("stored account = %+v, deposit returned %+v", got, updated)
@@ -40,8 +50,8 @@ func TestAccountDeposit(t *testing.T) {
 		if _, err := tx.Deposit(ctx, updated.ID, 0); !errors.Is(err, ErrInvalidAmount) {
 			t.Fatalf("zero deposit error = %v, want ErrInvalidAmount", err)
 		}
-		_, err = tx.Deposit(ctx, updated.ID+1, 100)
-		return err
+		_, terr = tx.Deposit(ctx, updated.ID+1, 100)
+		return terr
 	})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing account deposit error = %v, want ErrNotFound", err)
@@ -56,16 +66,12 @@ func TestAccountDeposit(t *testing.T) {
 }
 
 func TestInTxRollsBackOnConstraintFailure(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "wallet test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
+	s := newTestStore(t)
 	ctx := context.Background()
 	if err := s.Ping(ctx); err != nil {
 		t.Fatal(err)
 	}
-	err = s.InTx(ctx, func(tx *Tx) error {
+	err := s.InTx(ctx, func(tx *Tx) error {
 		if _, err := tx.tx.ExecContext(ctx, "INSERT INTO accounts DEFAULT VALUES"); err != nil {
 			t.Fatal(err)
 		}
@@ -103,22 +109,18 @@ func TestStoreTransfer(t *testing.T) {
 		{"above limit", 1, 2, MaxAmount + 1, ErrInvalidAmount},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, err := Open(filepath.Join(t.TempDir(), "wallet.db"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { s.Close() })
+			s := newTestStore(t)
 			ctx := context.Background()
-			_, err = s.db.ExecContext(ctx, "INSERT INTO accounts (id, balance) VALUES (1, 10000), (2, 0)")
+			_, err := s.db.ExecContext(ctx, "INSERT INTO accounts (id, balance) VALUES (1, 10000), (2, 0)")
 			if err != nil {
 				t.Fatal(err)
 			}
 
 			var transfer Transfer
 			err = s.InTx(ctx, func(tx *Tx) error {
-				var err error
-				transfer, err = tx.Transfer(ctx, tc.from, tc.to, tc.amount)
-				return err
+				var terr error
+				transfer, terr = tx.Transfer(ctx, tc.from, tc.to, tc.amount)
+				return terr
 			})
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("transfer error = %v, want %v", err, tc.want)

@@ -17,7 +17,11 @@ func newTestServer(t *testing.T) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Errorf("close store: %v", err)
+		}
+	})
 	server := httptest.NewServer(NewRouter(s))
 	t.Cleanup(server.Close)
 	return server
@@ -51,7 +55,9 @@ func TestWalletRoutes(t *testing.T) {
 		decoder := json.NewDecoder(resp.Body)
 		decoder.UseNumber()
 		err = decoder.Decode(&body)
-		resp.Body.Close()
+		if closeErr := resp.Body.Close(); closeErr != nil {
+			t.Errorf("close response body: %v", closeErr)
+		}
 		if err != nil || resp.StatusCode != tc.status || resp.Header.Get("Content-Type") != "application/json" || body[tc.field] != tc.want {
 			t.Fatalf("%s %s: status %d, body %v, decode error %v", tc.method, tc.path, resp.StatusCode, body, err)
 		}

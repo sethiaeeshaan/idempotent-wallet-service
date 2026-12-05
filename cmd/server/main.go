@@ -26,7 +26,7 @@ func main() {
 	}
 }
 
-func run(ctx context.Context) error {
+func run(ctx context.Context) (err error) {
 	path := os.Getenv("DB_PATH")
 	if path == "" {
 		path = "./wallet.db"
@@ -39,7 +39,11 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer s.Close()
+	defer func() {
+		if closeErr := s.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("close store: %w", closeErr))
+		}
+	}()
 	ln, err := net.Listen("tcp", ":"+port)
 	if err != nil {
 		return fmt.Errorf("listen on port %s: %w", port, err)
@@ -65,8 +69,7 @@ func serve(ctx context.Context, ln net.Listener, handler http.Handler) error {
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if err := server.Shutdown(shutdown); err != nil {
-			server.Close()
-			return fmt.Errorf("shutdown: %w", err)
+			return errors.Join(fmt.Errorf("shutdown: %w", err), server.Close())
 		}
 		if err := <-done; !errors.Is(err, http.ErrServerClosed) {
 			return err

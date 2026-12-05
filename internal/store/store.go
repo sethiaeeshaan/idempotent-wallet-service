@@ -39,12 +39,11 @@ func Open(path string) (*Store, error) {
 	s := &Store{db: db}
 	ctx := context.Background()
 	err = s.InTx(ctx, func(t *Tx) error {
-		_, err := t.tx.ExecContext(ctx, schema)
-		return err
+		_, terr := t.tx.ExecContext(ctx, schema)
+		return terr
 	})
 	if err != nil {
-		db.Close()
-		return nil, fmt.Errorf("initialize wallet database: %w", err)
+		return nil, errors.Join(fmt.Errorf("initialize wallet database: %w", err), db.Close())
 	}
 	return s, nil
 }
@@ -57,14 +56,18 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.db.PingContext(ctx)
 }
 
-func (s *Store) InTx(ctx context.Context, fn func(*Tx) error) error {
+func (s *Store) InTx(ctx context.Context, fn func(*Tx) error) (terr error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
-	if err := fn(&Tx{tx: tx}); err != nil {
-		return err
+	defer func() {
+		if rollbackErr := tx.Rollback(); rollbackErr != nil && !errors.Is(rollbackErr, sql.ErrTxDone) {
+			terr = errors.Join(terr, fmt.Errorf("rollback: %w", rollbackErr))
+		}
+	}()
+	if terr = fn(&Tx{tx: tx}); terr != nil {
+		return terr
 	}
 	return tx.Commit()
 }

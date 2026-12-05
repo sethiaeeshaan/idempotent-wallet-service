@@ -6,16 +6,6 @@ import (
 	"errors"
 )
 
-const MaxAmount int64 = 1_000_000_000_000
-
-var ErrInvalidAmount = errors.New("amount outside allowed range")
-
-type Account struct {
-	ID        int64  `json:"id"`
-	Balance   int64  `json:"balance"`
-	CreatedAt string `json:"created_at"`
-}
-
 func readAccount(row *sql.Row) (Account, error) {
 	var account Account
 	err := row.Scan(&account.ID, &account.Balance, &account.CreatedAt)

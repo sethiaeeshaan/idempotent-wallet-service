@@ -15,3 +15,11 @@ type Account struct {
 	Balance   int64  `json:"balance"`
 	CreatedAt string `json:"created_at"`
 }
+
+type Transfer struct {
+	ID        int64  `json:"id"`
+	From      int64  `json:"from"`
+	To        int64  `json:"to"`
+	Amount    int64  `json:"amount"`
+	CreatedAt string `json:"created_at"`
+}

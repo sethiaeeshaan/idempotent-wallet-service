@@ -85,17 +85,23 @@ func (s walletServer) checkBalance(t *testing.T, id, want int64) {
 	}
 }
 
-func (s walletServer) checkTransferCount(t *testing.T, want int) {
+func (s walletServer) ledgerReader(t *testing.T) *sql.DB {
 	t.Helper()
 	db, err := sql.Open("sqlite", s.dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		if err := db.Close(); err != nil {
 			t.Errorf("close ledger reader: %v", err)
 		}
-	}()
+	})
+	return db
+}
+
+func (s walletServer) checkTransferCount(t *testing.T, want int) {
+	t.Helper()
+	db := s.ledgerReader(t)
 	var count int
 	if err := db.QueryRow("SELECT count(*) FROM ledger WHERE kind = 'transfer'").Scan(&count); err != nil {
 		t.Fatal(err)

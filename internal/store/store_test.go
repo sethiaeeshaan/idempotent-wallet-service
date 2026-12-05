@@ -65,6 +65,55 @@ func TestAccountDeposit(t *testing.T) {
 	}
 }
 
+func TestPersistence(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "wallet.db")
+	ctx := context.Background()
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	err = s.InTx(ctx, func(tx *Tx) error {
+		account, terr := tx.CreateAccount(ctx)
+		if terr != nil {
+			return terr
+		}
+		id = account.ID
+		_, terr = tx.Deposit(ctx, id, 5000)
+		return terr
+	})
+	if err := errors.Join(err, s.Close()); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := reopened.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	err = reopened.InTx(ctx, func(tx *Tx) error {
+		account, terr := tx.GetAccount(ctx, id)
+		if terr != nil {
+			return terr
+		}
+		if account.Balance != 5000 {
+			t.Errorf("balance after restart = %d, want 5000", account.Balance)
+		}
+		var count int
+		terr = tx.tx.QueryRowContext(ctx, "SELECT count(*) FROM ledger WHERE kind = 'deposit' AND to_account = ? AND amount = 5000", id).Scan(&count)
+		if terr == nil && count != 1 {
+			t.Errorf("matching deposits after restart = %d, want 1", count)
+		}
+		return terr
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestInTxRollsBackOnConstraintFailure(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()

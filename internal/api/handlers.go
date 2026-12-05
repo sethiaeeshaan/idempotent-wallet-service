@@ -51,7 +51,7 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	respondInTx(h, w, r, http.StatusCreated, func(tx *store.Tx) (store.Account, error) {
+	respondToPost(h, w, r, struct{}{}, http.StatusCreated, func(tx *store.Tx) (store.Account, error) {
 		return tx.CreateAccount(r.Context())
 	})
 }
@@ -86,7 +86,7 @@ func (h handler) deposit(w http.ResponseWriter, r *http.Request) {
 		writeError(w, store.ErrInvalidAmount)
 		return
 	}
-	respondInTx(h, w, r, http.StatusOK, func(tx *store.Tx) (store.Account, error) {
+	respondToPost(h, w, r, body, http.StatusOK, func(tx *store.Tx) (store.Account, error) {
 		return tx.Deposit(r.Context(), id, *body.Amount)
 	})
 }
@@ -109,7 +109,7 @@ func (h handler) transfer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, store.ErrSameAccount)
 		return
 	}
-	respondInTx(h, w, r, http.StatusCreated, func(tx *store.Tx) (store.Transfer, error) {
+	respondToPost(h, w, r, body, http.StatusCreated, func(tx *store.Tx) (store.Transfer, error) {
 		return tx.Transfer(r.Context(), *body.From, *body.To, *body.Amount)
 	})
 }

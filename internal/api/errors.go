@@ -25,6 +25,10 @@ func writeProblem(w http.ResponseWriter, status int, code, message string) {
 
 func writeError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, errInvalidKey):
+		writeProblem(w, http.StatusBadRequest, "invalid_idempotency_key", "provide one idempotency key of 1 to 255 characters")
+	case errors.Is(err, store.ErrKeyReused):
+		writeProblem(w, http.StatusUnprocessableEntity, "idempotency_key_reused", "idempotency key already used for another request")
 	case errors.Is(err, errInvalidRequest):
 		writeProblem(w, http.StatusBadRequest, "invalid_request", "invalid request")
 	case errors.Is(err, store.ErrInvalidAmount):

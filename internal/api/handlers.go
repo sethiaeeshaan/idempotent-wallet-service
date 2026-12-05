@@ -10,10 +10,6 @@ import (
 	"github.com/sethiaeeshaan/idempotent-wallet-service/internal/store"
 )
 
-type handler struct {
-	store *store.Store
-}
-
 func decodeBody[T any](w http.ResponseWriter, r *http.Request, allowEmpty bool) (T, error) {
 	var zero T
 	var body *T
@@ -69,16 +65,6 @@ func (h handler) account(w http.ResponseWriter, r *http.Request) {
 	respondInTx(h, w, r, http.StatusOK, func(tx *store.Tx) (store.Account, error) {
 		return tx.GetAccount(r.Context(), id)
 	})
-}
-
-type depositRequest struct {
-	Amount *int64 `json:"amount"`
-}
-
-type transferRequest struct {
-	From   *int64 `json:"from"`
-	To     *int64 `json:"to"`
-	Amount *int64 `json:"amount"`
 }
 
 func validAmount(amount *int64) bool {
